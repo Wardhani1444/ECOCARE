@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.email is string &&
+             data.createdAt == request.time &&
+             (data.get('displayName', null) == null || data.displayName is string) &&
+             (data.get('photoURL', null) == null || data.photoURL is string);
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll(['title', 'description', 'image', 'target', 'collected', 'category', 'authorId', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 5000 &&
+             data.image is string &&
+             data.target is number && data.target > 0 &&
+             data.collected is number && data.collected >= 0 &&
+             data.updatedAt == request.time &&
+             data.category in ['Lingkungan', 'Pendidikan', 'Kesehatan', 'Sosial', 'Infrastruktur', 'Darurat'] &&
+             (data.authorId == "system" || (isSignedIn() && data.authorId == request.auth.uid));
+    }
+
+    function isValidDonation(data) {
+      return data.keys().hasAll(['amount', 'campaignId', 'userId', 'paymentMethod', 'createdAt']) &&
+             data.amount is number && data.amount > 0 &&
+             data.campaignId is string &&
+             data.userId == request.auth.uid &&
+             data.paymentMethod is string &&
+             (data.get('message', null) == null || (data.message is string && data.message.size() <= 500)) &&
+             data.createdAt == request.time;
+    }
+
+    function isValidVolunteerOpportunity(data) {
+      return data.keys().hasAll(['title', 'description', 'date', 'location', 'spots', 'registeredCount', 'category', 'authorId', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.date is string &&
+             data.location is string &&
+             data.spots is number && data.spots > 0 &&
+             data.registeredCount is number && data.registeredCount >= 0 &&
+             data.category in ['Lingkungan', 'Pendidikan', 'Kesehatan', 'Sosial'] &&
+             data.updatedAt == request.time &&
+             (data.authorId == "system" || (isSignedIn() && data.authorId == request.auth.uid));
+    }
+
+    function isValidVolunteerRegistration(data) {
+      return data.keys().hasAll(['opportunityId', 'userId', 'status', 'createdAt']) &&
+             data.opportunityId is string &&
+             data.userId == request.auth.uid &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.createdAt == request.time;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'isRead', 'userId', 'createdAt']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.message is string && data.message.size() <= 1000 &&
+             data.type in ['info', 'success', 'alert'] &&
+             data.isRead is bool &&
+             data.userId == request.auth.uid &&
+             data.createdAt == request.time;
+    }
+
+    // --- Collection Routes ---
+
+    // Users
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL']) &&
+                      incoming().uid == existing().uid;
+    }
+
+    // Campaigns
+    match /campaigns/{campaignId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidCampaign(incoming());
+      allow update: if isSignedIn() && (
+        // Author can update title/desc/image
+        (isOwner(existing().authorId) && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'image', 'collected', 'updatedAt']) &&
+         incoming().authorId == existing().authorId) ||
+        // Anyone can "update" collected when a donation is made
+        (incoming().diff(existing()).affectedKeys().hasOnly(['collected', 'updatedAt']) &&
+         incoming().collected > existing().collected &&
+         incoming().updatedAt == request.time)
+      );
+    }
+
+    // Donations
+    match /campaigns/{campaignId}/donations/{donationId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidDonation(incoming()) && 
+                    exists(/databases/$(database)/documents/campaigns/$(campaignId));
+    }
+
+    // Volunteer Opportunities
+    match /volunteer_opportunities/{opId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidVolunteerOpportunity(incoming());
+      allow update: if isSignedIn() && (
+        (isOwner(existing().authorId) && 
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'spots', 'registeredCount', 'updatedAt'])) ||
+        (incoming().diff(existing()).affectedKeys().hasOnly(['registeredCount', 'updatedAt']) &&
+         incoming().registeredCount > existing().registeredCount)
+      );
+    }
+
+    match /volunteer_opportunities/{opId}/registrations/{regId} {
+      allow read: if isSignedIn() && (isOwner(existing().userId) || isOwner(get(/databases/$(database)/documents/volunteer_opportunities/$(opId)).data.authorId));
+      allow create: if isSignedIn() && isValidVolunteerRegistration(incoming()) && 
+                    exists(/databases/$(database)/documents/volunteer_opportunities/$(opId));
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow read: if isOwner(resource.data.userId);
+      allow create: if isSignedIn() && isValidNotification(incoming());
+      allow update: if isOwner(resource.data.userId) && 
+                      incoming().diff(existing()).affectedKeys().hasOnly(['isRead']) &&
+                      incoming().userId == existing().userId;
+      allow delete: if isOwner(resource.data.userId);
+    }
+  }
+}

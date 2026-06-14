@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Social impact initiative or donation campaign",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "image": { "type": "string" },
+        "target": { "type": "number" },
+        "collected": { "type": "number" },
+        "category": { "type": "string", "enum": ["Lingkungan", "Pendidikan", "Kesehatan", "Sosial"] },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "target", "collected", "category", "authorId"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Donation record",
+      "type": "object",
+      "properties": {
+        "amount": { "type": "number" },
+        "campaignId": { "type": "string" },
+        "userId": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "message": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["amount", "campaignId", "userId", "paymentMethod"]
+    },
+    "VolunteerOpportunity": {
+      "title": "Volunteer Opportunity",
+      "description": "Information about a volunteer role",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "location": { "type": "string" },
+        "spots": { "type": "number" },
+        "registeredCount": { "type": "number" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "spots", "registeredCount"]
+    },
+    "VolunteerRegistration": {
+      "title": "Volunteer Registration",
+      "description": "User registration for a volunteer opportunity",
+      "type": "object",
+      "properties": {
+        "opportunityId": { "type": "string" },
+        "userId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["opportunityId", "userId", "status"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "success", "alert"] },
+        "link": { "type": "string" },
+        "isRead": { "type": "boolean" },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "isRead", "userId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profiles"
+    },
+    "/campaigns/{campaignId}": {
+      "schema": "Campaign",
+      "description": "Collection of campaigns"
+    },
+    "/campaigns/{campaignId}/donations/{donationId}": {
+      "schema": "Donation",
+      "description": "Sub-collection of donations for a campaign"
+    },
+    "/volunteer_opportunities/{opId}": {
+      "schema": "VolunteerOpportunity",
+      "description": "Collection of volunteer opportunities"
+    },
+    "/volunteer_opportunities/{opId}/registrations/{regId}": {
+      "schema": "VolunteerRegistration",
+      "description": "Sub-collection of registrations for an opportunity"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Collection of user notifications"
+    }
+  }
+}
