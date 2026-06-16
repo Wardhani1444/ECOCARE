@@ -28,7 +28,9 @@ import {
   CheckCircle2,
   Share2,
   ChevronRight,
-  ArrowLeft
+  ArrowLeft,
+  ChevronDown,
+  HelpCircle
 } from "lucide-react";
 import { useState, useEffect, FormEvent, useMemo } from "react";
 import { 
@@ -247,6 +249,29 @@ function CampaignDetailPage({ campaigns, user, onDonate }: { campaigns: any[], u
   const { id } = useParams();
   const navigate = useNavigate();
   const campaign = useMemo(() => campaigns.find(c => c.id === id), [campaigns, id]);
+  const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+
+  const faqItems = useMemo(() => {
+    if (!campaign) return [];
+    return [
+      {
+        q: `Bagaimana dana kampanye "${campaign.title}" akan disalurkan?`,
+        a: `Seluruh dana yang terkumpul dari kampanye "${campaign.title}" akan disalurkan secara transparan langsung untuk membiayai ${campaign.description.toLowerCase()}. Kami bekerja sama dengan organisasi mitra lapangan tepercaya di Surabaya dan merilis laporan pertanggungjawaban secara berkala.`
+      },
+      {
+        q: "Apakah saya akan mendapatkan pembaruan laporan penggunaan dana?",
+        a: "Ya, tentu saja. Setiap laporan alokasi dana serta progres realisasi program di lapangan akan dikirim secara otomatis ke alamat email yang Anda gunakan saat berdonasi, serta dipublikasikan langsung kapan saja di platform EcoCare."
+      },
+      {
+        q: "Bagaimana cara memastikan transaksi donasi saya aman?",
+        a: "EcoCare mengintegrasikan sistem gerbang pembayaran terenkripsi (mendukung QRIS, dompet digital, dan transfer bank langsung) yang terverifikasi aman. Seluruh data transaksi dijamin kerahasiaannya dengan standar enkripsi terbaik."
+      },
+      {
+        q: "Apakah ada potongan biaya administrasi pada donasi saya?",
+        a: "EcoCare berkomitmen menyalurkan donasi secara maksimal. Biaya administrasi minimal hanya dikenakan oleh penyedia gerbang pembayaran (Payment Gateway) berkisar antara 0.7% s.d. 1.5% tergantung metode pembayaran yang Anda pilih guna memproses transaksi."
+      }
+    ];
+  }, [campaign]);
 
   if (!campaign) {
     return (
@@ -353,6 +378,58 @@ function CampaignDetailPage({ campaigns, user, onDonate }: { campaigns: any[], u
               <p className="text-[9px] text-emerald-900/40 font-medium">Laporan penggunaan dana dikirim real-time ke email donatur.</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* FAQ Accordion Section */}
+      <div className="mt-14 pt-10 border-t border-slate-100">
+        <h3 className="text-lg font-serif font-black text-primary mb-2 flex items-center gap-2">
+          <HelpCircle className="w-5 h-5 text-secondary" /> FAQ Mengenai Program Ini
+        </h3>
+        <p className="text-xs text-emerald-950/60 mb-6 leading-relaxed">
+          Punya pertanyaan seputar program kampanye ini? Temukan jawaban di bawah untuk membantu Anda melangkah dengan penuh keyakinan.
+        </p>
+
+        <div className="space-y-3">
+          {faqItems.map((item, index) => {
+            const isExpanded = expandedIndex === index;
+            return (
+              <div 
+                key={index} 
+                className="bg-white rounded-2xl border border-emerald-50 shadow-sm overflow-hidden transition-all duration-300"
+              >
+                <button
+                  type="button"
+                  onClick={() => setExpandedIndex(isExpanded ? null : index)}
+                  className="w-full flex items-center justify-between p-4 text-left font-extrabold text-primary hover:text-secondary transition-colors"
+                >
+                  <span className="text-xs md:text-sm pr-4 select-none">{item.q}</span>
+                  <motion.div
+                    animate={{ rotate: isExpanded ? 180 : 0 }}
+                    transition={{ duration: 0.3, ease: "easeInOut" }}
+                    className="p-1 hover:bg-emerald-55 rounded-lg text-emerald-600 flex-shrink-0"
+                  >
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  </motion.div>
+                </button>
+                
+                <AnimatePresence initial={false}>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.25, ease: "easeInOut" }}
+                    >
+                      <div className="px-4 pb-4 pt-1 text-[11px] md:text-xs text-emerald-900/60 leading-relaxed border-t border-emerald-50/50 bg-emerald-50/10">
+                        {item.a}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
         </div>
       </div>
     </motion.div>
